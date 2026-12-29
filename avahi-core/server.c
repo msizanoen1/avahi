@@ -209,9 +209,6 @@ static void incoming_probe(AvahiServer *s, AvahiRecord *record, AvahiInterface *
         int cmp;
         n = e->by_key_next;
 
-        if (e->dead)
-            continue;
-
         if ((cmp = avahi_record_lexicographical_compare(e->record, record)) == 0) {
             ours = 1;
             break;
@@ -252,9 +249,6 @@ static int handle_conflict(AvahiServer *s, AvahiInterface *i, AvahiRecord *recor
 
     for (e = avahi_hashmap_lookup(s->entries_by_key, record->key); e; e = n) {
         n = e->by_key_next;
-
-        if (e->dead)
-            continue;
 
         /* Check if the incoming is a goodbye record */
         if (avahi_record_is_goodbye(record)) {
