@@ -564,6 +564,7 @@ void avahi_s_record_browser_free(AvahiSRecordBrowser *b) {
     b->server->need_browser_cleanup = 1;
 
     browser_cancel(b);
+    avahi_schedule_cleanup(b->server);
 }
 
 void avahi_s_record_browser_destroy(AvahiSRecordBrowser *b) {

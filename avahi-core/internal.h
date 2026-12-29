@@ -164,7 +164,7 @@ struct AvahiServer {
 void avahi_entry_free(AvahiServer*s, AvahiEntry *e);
 void avahi_entry_group_free(AvahiServer *s, AvahiSEntryGroup *g);
 
-void avahi_cleanup_dead_entries(AvahiServer *s);
+void avahi_schedule_cleanup(AvahiServer *s);
 
 void avahi_server_prepare_response(AvahiServer *s, AvahiInterface *i, AvahiEntry *e, int unicast_response, int auxiliary);
 void avahi_server_prepare_matching_responses(AvahiServer *s, AvahiInterface *i, AvahiKey *k, int unicast_response);

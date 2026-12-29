@@ -179,6 +179,8 @@ static void withdraw_entry(AvahiServer *s, AvahiEntry *e) {
     }
 
     s->need_entry_cleanup = 1;
+
+    avahi_schedule_cleanup(s);
 }
 
 static void withdraw_rrset(AvahiServer *s, AvahiKey *key) {
@@ -1095,8 +1097,6 @@ static void mcast_socket_event(AvahiWatch *w, int fd, AvahiWatchEvent events, vo
             avahi_log_error("Incoming packet received on address that isn't local.");
 
         avahi_dns_packet_free(p);
-
-        avahi_cleanup_dead_entries(s);
     }
 }
 
@@ -1118,8 +1118,6 @@ static void legacy_unicast_socket_event(AvahiWatch *w, int fd, AvahiWatchEvent e
     if (p) {
         dispatch_legacy_unicast_packet(s, p);
         avahi_dns_packet_free(p);
-
-        avahi_cleanup_dead_entries(s);
     }
 }
 

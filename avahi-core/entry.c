@@ -110,44 +110,6 @@ void avahi_entry_group_free(AvahiServer *s, AvahiSEntryGroup *g) {
     avahi_free(g);
 }
 
-void avahi_cleanup_dead_entries(AvahiServer *s) {
-    assert(s);
-
-    if (s->need_group_cleanup) {
-        AvahiSEntryGroup *g, *next;
-
-        for (g = s->groups; g; g = next) {
-            next = g->groups_next;
-
-            if (g->dead)
-                avahi_entry_group_free(s, g);
-        }
-
-        s->need_group_cleanup = 0;
-    }
-
-    if (s->need_entry_cleanup) {
-        AvahiEntry *e, *next;
-
-        for (e = s->entries; e; e = next) {
-            next = e->entries_next;
-
-            if (e->dead)
-                avahi_entry_free(s, e);
-        }
-
-        s->need_entry_cleanup = 0;
-    }
-
-    if (s->need_browser_cleanup)
-        avahi_browser_cleanup(s);
-
-    if (s->cleanup_time_event) {
-        avahi_time_event_free(s->cleanup_time_event);
-        s->cleanup_time_event = NULL;
-    }
-}
-
 static int check_record_conflict(AvahiServer *s, AvahiIfIndex interface, AvahiProtocol protocol, AvahiRecord *r, AvahiPublishFlags flags) {
     AvahiEntry *e;
 
@@ -1079,16 +1041,55 @@ static void cleanup_time_event_callback(AVAHI_GCC_UNUSED AvahiTimeEvent *e, void
 
     assert(s);
 
-    avahi_cleanup_dead_entries(s);
+    if (s->need_group_cleanup) {
+        AvahiSEntryGroup *g, *next;
+
+        for (g = s->groups; g; g = next) {
+            next = g->groups_next;
+
+            if (g->dead)
+                avahi_entry_group_free(s, g);
+        }
+
+        s->need_group_cleanup = 0;
+    }
+
+    if (s->need_entry_cleanup) {
+        AvahiEntry *e, *next;
+
+        for (e = s->entries; e; e = next) {
+            next = e->entries_next;
+
+            if (e->dead)
+                avahi_entry_free(s, e);
+        }
+
+        s->need_entry_cleanup = 0;
+    }
+
+    if (s->need_browser_cleanup)
+        avahi_browser_cleanup(s);
+
+    if (s->cleanup_time_event) {
+        avahi_time_event_free(s->cleanup_time_event);
+        s->cleanup_time_event = NULL;
+    }
 }
 
-static void schedule_cleanup(AvahiServer *s) {
+void avahi_schedule_cleanup(AvahiServer *s) {
     struct timeval tv;
 
     assert(s);
 
+    if (!s->need_group_cleanup && !s->need_entry_cleanup && !s->need_browser_cleanup)
+        return;
+
+    avahi_elapse_time(&tv, 1000, 0);
+
     if (!s->cleanup_time_event)
-        s->cleanup_time_event = avahi_time_event_new(s->time_event_queue, avahi_elapse_time(&tv, 1000, 0), &cleanup_time_event_callback, s);
+        s->cleanup_time_event = avahi_time_event_new(s->time_event_queue, &tv, &cleanup_time_event_callback, s);
+    else
+        avahi_time_event_update(s->cleanup_time_event, &tv);
 }
 
 void avahi_s_entry_group_free(AvahiSEntryGroup *g) {
@@ -1114,7 +1115,7 @@ void avahi_s_entry_group_free(AvahiSEntryGroup *g) {
     g->server->need_group_cleanup = 1;
     g->server->need_entry_cleanup = 1;
 
-    schedule_cleanup(g->server);
+    avahi_schedule_cleanup(g->server);
 }
 
 static void entry_group_commit_real(AvahiSEntryGroup *g) {
@@ -1195,7 +1196,7 @@ void avahi_s_entry_group_reset(AvahiSEntryGroup *g) {
 
     avahi_s_entry_group_change_state(g, AVAHI_ENTRY_GROUP_UNCOMMITED);
 
-    schedule_cleanup(g->server);
+    avahi_schedule_cleanup(g->server);
 }
 
 int avahi_entry_is_commited(AvahiEntry *e) {
